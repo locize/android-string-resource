@@ -18,6 +18,10 @@
       "require": "./cjs/js2asr.js",
       "default": "./esm/js2asr.js"
     },
+    "./untranslatable": {
+      "require": "./cjs/untranslatable.js",
+      "default": "./esm/untranslatable.js"
+    },
     "./cjs": {
       "default": "./cjs/index.js"
     },
@@ -27,6 +31,9 @@
     "./cjs/js2asr": {
       "default": "./cjs/js2asr.js"
     },
+    "./cjs/untranslatable": {
+      "default": "./cjs/untranslatable.js"
+    },
     "./esm": {
       "default": "./esm/index.js"
     },
@@ -35,11 +42,14 @@
     },
     "./esm/js2asr": {
       "default": "./esm/js2asr.js"
+    },
+    "./esm/untranslatable": {
+      "default": "./esm/untranslatable.js"
     }
   },
   "module": "./esm/index.js",
   "dependencies": {
-    "rdotjson": "2.1.0",
+    "rdotjson": "2.1.1",
     "xml-js": "1.6.11"
   },
   "devDependencies": {
@@ -47,17 +57,17 @@
     "@babel/core": "7.29.6",
     "@babel/preset-env": "7.25.3",
     "babel-plugin-add-module-exports": "1.0.4",
-    "browserify": "17.0.0",
+    "browserify": "17.0.1",
     "eslint": "8.32.0",
     "eslint-config-standard": "17.1.0",
-    "eslint-plugin-import": "2.29.1",
+    "eslint-plugin-import": "2.32.0",
     "eslint-plugin-n": "15.6.1",
     "eslint-plugin-promise": "6.1.1",
     "eslint-plugin-require-path-exists": "1.1.9",
     "eslint-plugin-standard": "4.1.0",
     "expect.js": "0.3.1",
-    "mocha": "10.7.3",
-    "uglify-js": "3.19.2"
+    "mocha": "12.0.3",
+    "uglify-js": "3.19.3"
   },
   "scripts": {
     "lint": "eslint .",

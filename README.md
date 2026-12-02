@@ -1,4 +1,4 @@
-[![travis](https://img.shields.io/travis/locize/android-string-resource.svg)](https://travis-ci.org/locize/android-string-resource) [![npm](https://img.shields.io/npm/v/android-string-resource.svg)](https://npmjs.org/package/android-string-resource)
+[![npm](https://img.shields.io/npm/v/android-string-resource.svg)](https://npmjs.org/package/android-string-resource)
 
 ## Download
 
@@ -64,4 +64,23 @@ const resXml = await js2asr(js)
 // or
 asr2js(xml).then((res) => {})
 js2asr(js).then((res) => {})
+```
+
+## Strings marked `translatable="false"`
+
+Android leaves a `<string>`, `<string-array>` or `<plurals>` with `translatable="false"` untranslated.
+`untranslatable(xml)` lists them as `resources` (each with its `type`, `name` and `source` exactly as
+written) and the `xmlns:` `attributes` of `<resources>` they may need. To keep them out of translation
+and in the source file:
+
+```js
+import { asr2js, js2asr, untranslatable } from 'android-string-resource'
+
+const source = untranslatable(sourceXml)
+const js = await asr2js(sourceXml, { skipUntranslatable: true }) // without them
+
+// a target language: leave them out
+const deXml = await js2asr(deJs, { drop: source.resources })
+// the source file: leave them out of the values and write them back unchanged, at the end
+const enXml = await js2asr(enJs, { untranslatable: source })
 ```

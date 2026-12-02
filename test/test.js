@@ -195,3 +195,115 @@ describe('escapes as Android reads them', () => {
     expect(await asr2js(xml)).to.eql({ km: '10\u00A0km' })
   })
 })
+
+describe('translatable="false"', () => {
+  const { asr2js, js2asr, untranslatable } = require('../')
+  const source = [
+    '<?xml version="1.0" encoding="utf-8"?>',
+    '<resources xmlns:tools="http://schemas.android.com/tools">',
+    '  <string name="app_name" translatable="false">My &amp; App</string>',
+    '  <string name="hello">Hello</string>',
+    '  <string-array name="planets" translatable="false">',
+    '    <item>Mercury</item>',
+    '  </string-array>',
+    '  <string-array name="colors">',
+    '    <item>Red</item>',
+    '  </string-array>',
+    '  <plurals name="songs" translatable="false" tools:ignore="UnusedResources">',
+    '    <item quantity="one">%d song</item>',
+    '    <item quantity="other">%d songs</item>',
+    '  </plurals>',
+    '</resources>'
+  ].join('\n')
+
+  const names = (u) => u.resources.map((r) => `${r.type}:${r.name}`)
+
+  it('untranslatable lists each resource as written and the xmlns attributes', () => {
+    const u = untranslatable(source)
+    expect(names(u)).to.eql(['string:app_name', 'string-array:planets', 'plurals:songs'])
+    expect(u.resources[0].source).to.be('<string name="app_name" translatable="false">My &amp; App</string>')
+    expect(u.resources[1].source).to.be('<string-array name="planets" translatable="false">\n    <item>Mercury</item>\n  </string-array>')
+    expect(u.attributes).to.eql({ 'xmlns:tools': 'http://schemas.android.com/tools' })
+  })
+
+  it('untranslatable skips comments and never throws', () => {
+    const odd = [
+      '<?xml version="1.0" encoding="utf-8"?>',
+      '<!DOCTYPE resources [<!ENTITY appname "MyApp">]>',
+      '<resources>',
+      '  <!-- <string name="old" translatable="false">Old</string> -->',
+      '  <string name="title">&appname; & more</string>',
+      "  <string name='brand' translatable='false'/>",
+      '</resources>'
+    ].join('\n')
+    expect(names(untranslatable(odd))).to.eql(['string:brand'])
+    expect(untranslatable('<resources><string name="a">A</string></resources>').resources).to.eql([])
+    expect(untranslatable(undefined).resources).to.eql([])
+  })
+
+  it('untranslatable takes a CDATA section whole, reads <resources> outside comments, and any case of false', () => {
+    const tricky = [
+      '<!-- <resources xmlns:foo="urn:foo"> -->',
+      '<resources xmlns:tools="http://schemas.android.com/tools">',
+      '  <string name="link" translatable="false"><![CDATA[<a href="x">x</a></string>]]></string>',
+      '  <string name="loud" translatable="FALSE">Loud</string>',
+      '  <string name="hello">Hello</string>',
+      '</resources>'
+    ].join('\n')
+    const u = untranslatable(tricky)
+    expect(names(u)).to.eql(['string:link', 'string:loud'])
+    expect(u.resources[0].source).to.be('<string name="link" translatable="false"><![CDATA[<a href="x">x</a></string>]]></string>')
+    expect(u.attributes).to.eql({ 'xmlns:tools': 'http://schemas.android.com/tools' })
+  })
+
+  it('js2asr leaves out a kept name that holds a dot', async () => {
+    const dotted = '<resources>\n  <string name="error.one" translatable="false">Error</string>\n</resources>'
+    const xml = await js2asr({ 'error.one': 'Fehler', hello: 'Hallo' }, { drop: untranslatable(dotted).resources })
+    expect(xml).not.to.contain('plurals')
+    expect(await asr2js(xml)).to.eql({ hello: 'Hallo' })
+  })
+
+  it('asr2js leaves them out with skipUntranslatable, keeps them without', async () => {
+    expect(await asr2js(source, { skipUntranslatable: true })).to.eql({ hello: 'Hello', 'colors.0': 'Red' })
+    expect(Object.keys(await asr2js(source))).to.contain('app_name')
+  })
+
+  it('a string and a plurals of the same name are told apart', async () => {
+    const both = [
+      '<resources>',
+      '  <string name="songs" translatable="false">Songs</string>',
+      '  <plurals name="songs">',
+      '    <item quantity="one">%d song</item>',
+      '    <item quantity="other">%d songs</item>',
+      '  </plurals>',
+      '</resources>'
+    ].join('\n')
+    expect(await asr2js(both, { skipUntranslatable: true })).to.eql({ 'songs.one': '%d song', 'songs.other': '%d songs' })
+    const xml = await js2asr({ songs: 'Lieder', 'songs.one': '%d Lied', 'songs.other': '%d Lieder' }, { drop: untranslatable(both).resources })
+    expect(await asr2js(xml)).to.eql({ 'songs.one': '%d Lied', 'songs.other': '%d Lieder' })
+  })
+
+  it('js2asr drops them from a target language', async () => {
+    const xml = await js2asr({ hello: 'Hallo', app_name: 'Meine App', 'planets.0': 'Merkur', 'songs.one': '%d Lied', 'colors.0': 'Rot' }, { drop: untranslatable(source).resources })
+    expect(await asr2js(xml)).to.eql({ hello: 'Hallo', 'colors.0': 'Rot' })
+  })
+
+  it('js2asr writes them back into the source file unchanged, the same on every rewrite', async () => {
+    const mixed = source.replace('</resources>', '  <string name="legal" translatable="false">Hello <b>World</b>&#8230;</string>\n</resources>')
+    const first = await js2asr({ hello: 'Hello', app_name: 'changed', 'colors.0': 'Red' }, { untranslatable: untranslatable(mixed) })
+    expect(first).to.contain('<resources xmlns:tools="http://schemas.android.com/tools">')
+    expect(first).to.contain('<string name="app_name" translatable="false">My &amp; App</string>')
+    expect(first).to.contain('<plurals name="songs" translatable="false" tools:ignore="UnusedResources">')
+    expect(first).to.contain('<string name="legal" translatable="false">Hello <b>World</b>&#8230;</string>')
+    expect(names(untranslatable(first))).to.eql(['string:app_name', 'string-array:planets', 'plurals:songs', 'string:legal'])
+    expect(await asr2js(first, { skipUntranslatable: true })).to.eql({ hello: 'Hello', 'colors.0': 'Red' })
+    const second = await js2asr({ hello: 'Hello', 'colors.0': 'Red' }, { untranslatable: untranslatable(first) })
+    expect(second).to.be(first)
+  })
+
+  it('js2asr writes them back when nothing else is left', async () => {
+    const xml = await js2asr({}, { untranslatable: untranslatable(source) })
+    expect(names(untranslatable(xml))).to.eql(['string:app_name', 'string-array:planets', 'plurals:songs'])
+    expect(xml).to.contain('</resources>')
+  })
+})

@@ -1,3 +1,10 @@
+### 2.5.0
+
+- `untranslatable(xml)`: the resources marked `translatable="false"` (`<string>`, `<string-array>`, `<plurals>`; `false` in any case), each with its `type`, `name` and `source` exactly as written, and the `xmlns:` attributes of `<resources>` they need; it reads the text as it is and never throws (comments skipped, a CDATA section taken whole)
+- `asr2js`: with `skipUntranslatable: true` these resources are left out, by type and name (a `<string>` and a `<plurals>` may share a name)
+- `js2asr`: `drop` (a list of such resources) leaves them out, for a target language; `untranslatable` (the result of `untranslatable()`) leaves them out of the values and writes them back exactly as the source file has them, at the end of `<resources>`, with their `xmlns:` attributes, so every rewrite gives the same text
+- update rdotjson to 2.1.1 (and the build and test tools; mocha 12 runs on Node.js 26)
+
 ### 2.4.0
 
 - `asr2js`: update rdotjson to 2.1.0, which now decodes `\t` and `\uXXXX` and keeps non-breaking spaces itself ([kawanet/rdotjson#14](https://github.com/kawanet/rdotjson/pull/14)), so the workaround from 2.3.12 is gone; a non-breaking space written as `&#160;` is kept now too, and a `<string>`, `<string-array>` or `<plurals>` without a `name` attribute is skipped instead of coming in under the key `undefined`
