@@ -1,3 +1,7 @@
+### 2.5.1
+
+- `asr2js`: a `<string>` named like a property every object has (`toString`, `constructor`, `valueOf`, `hasOwnProperty`, ...) is read; a file with one threw `valueOfHtml.indexOf is not a function` (when it had no html and no plurals), as the name was looked up in a plain object. A `<string-array>` or `<plurals>` with such a name was read before. `__proto__` is still left out
+
 ### 2.5.0
 
 - `untranslatable(xml)`: the resources marked `translatable="false"` (`<string>`, `<string-array>`, `<plurals>`; `false` in any case), each with its `type`, `name` and `source` exactly as written, and the `xmlns:` attributes of `<resources>` they need; it reads the text as it is and never throws (comments skipped, a CDATA section taken whole)

@@ -307,3 +307,53 @@ describe('translatable="false"', () => {
     expect(xml).to.contain('</resources>')
   })
 })
+
+describe('names that every object has', () => {
+  const { asr2js, js2asr } = require('../')
+  // toString, constructor, valueOf, hasOwnProperty, ...: __proto__ is left out, as before
+  const names = Object.getOwnPropertyNames(Object.prototype).filter((name) => name !== '__proto__')
+  const resources = (...items) => `<resources>\n${items.map((item) => `  ${item}`).join('\n')}\n</resources>`
+
+  it('asr2js reads a string named like a property of Object.prototype', async () => {
+    for (const name of names) {
+      const res = await asr2js(resources(`<string name="${name}">text of ${name}</string>`))
+      expect(Object.keys(res)).to.eql([name])
+      expect(res[name]).to.be(`text of ${name}`)
+    }
+  })
+
+  it('asr2js reads them with html, comments and next to arrays and plurals of such names', async () => {
+    const res = await asr2js(resources(
+      '<string name="toString">Hello <b>bold</b></string> <!-- a comment -->',
+      '<string name="constructor">plain</string>',
+      '<string name="valueOf" translatable="false">brand</string>',
+      '<string-array name="hasOwnProperty"><item>one</item><item>two</item></string-array>',
+      '<plurals name="isPrototypeOf"><item quantity="one">a thing</item><item quantity="other">things</item></plurals>'
+    ), { comment: 'right' })
+    expect(res).to.eql({
+      toString: { value: 'Hello <b>bold</b>', comment: 'a comment' },
+      constructor: 'plain',
+      valueOf: 'brand',
+      'hasOwnProperty.0': 'one',
+      'hasOwnProperty.1': 'two',
+      'isPrototypeOf.one': 'a thing',
+      'isPrototypeOf.other': 'things'
+    })
+    expect(await asr2js(resources('<string name="valueOf" translatable="false">brand</string>', '<string name="a">b</string>'), { skipUntranslatable: true })).to.eql({ a: 'b' })
+  })
+
+  it('read back what js2asr writes', async () => {
+    const data = {}
+    names.forEach((name) => { data[name] = `text of ${name}` })
+    const res = await asr2js(await js2asr(data))
+    expect(Object.keys(res).sort()).to.eql(names.slice().sort())
+    names.forEach((name) => expect(res[name]).to.be(`text of ${name}`))
+  })
+
+  it('asr2js writes nothing onto the built-ins', async () => {
+    await asr2js(resources('<string name="__proto__">x</string>', '<string name="toString">y</string>'))
+    expect(Object.keys(Object.prototype)).to.eql([])
+    expect(Object.getOwnPropertyNames(Object.prototype.toString).filter((name) => name !== 'length' && name !== 'name')).to.eql([])
+    expect({}.value).to.be(undefined)
+  })
+})
